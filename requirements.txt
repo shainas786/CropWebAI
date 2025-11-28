@@ -1,0 +1,4 @@
+Flask>=2.2
+numpy
+scikit-learn==1.7.2
+gunicorn   # optional for production

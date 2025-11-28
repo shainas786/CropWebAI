@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crop Recommendation • AI Helper</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body class="bg-light">
+<nav class="navbar navbar-dark bg-success mb-4">
+  <div class="container">
+    <a class="navbar-brand" href="/">Crop Recommendation • AI Helper 🌾</a>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="row g-4">
+    <!-- Form -->
+    <div class="col-lg-7">
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <h4 class="card-title">Enter Field Parameters</h4>
+          {% if error %}
+            <div class="alert alert-danger">{{ error }}</div>
+          {% endif %}
+          <form action="/predict" method="POST" id="cropForm">
+            <div class="row">
+              <div class="col-md-4 mb-2">
+                <label class="form-label">Nitrogen (N)</label>
+                <input type="number" name="Nitrogen" step="0.01" class="form-control" required>
+              </div>
+              <div class="col-md-4 mb-2">
+                <label class="form-label">Phosphorus (P)</label>
+                <input type="number" name="Phosporus" step="0.01" class="form-control" required>
+              </div>
+              <div class="col-md-4 mb-2">
+                <label class="form-label">Potassium (K)</label>
+                <input type="number" name="Potassium" step="0.01" class="form-control" required>
+              </div>
+            </div>
+
+            <div class="row mt-2">
+              <div class="col-md-4 mb-2">
+                <label class="form-label">Temperature (°C)</label>
+                <input type="number" name="Temperature" step="0.01" class="form-control" required>
+              </div>
+              <div class="col-md-4 mb-2">
+                <label class="form-label">Humidity (%)</label>
+                <input type="number" name="Humidity" step="0.01" class="form-control" required>
+              </div>
+              <div class="col-md-4 mb-2">
+                <label class="form-label">pH</label>
+                <input type="number" name="pH" step="0.01" class="form-control" required>
+              </div>
+            </div>
+
+            <div class="row mt-2">
+              <div class="col-md-6 mb-2">
+                <label class="form-label">Rainfall (mm)</label>
+                <input type="number" name="Rainfall" step="0.01" class="form-control" required>
+              </div>
+              <div class="col-md-6 text-end align-self-end mb-2">
+                <button type="submit" class="btn btn-success btn-lg">Get Recommendation</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Result card -->
+      {% if result %}
+      <div class="card shadow-sm mt-3">
+        <div class="card-body">
+          <h5 class="card-title">Prediction</h5>
+          <p class="lead">{{ result }}</p>
+          {% if crop %}
+            <h6>Suggested crop: <span class="badge bg-primary">{{ crop }}</span></h6>
+            <p><strong>Quick tip:</strong> {{ tips }}</p>
+            <details>
+              <summary>View input values</summary>
+              <pre>{{ inputs }}</pre>
+            </details>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- AI helper -->
+    <div class="col-lg-5">
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <h5 class="card-title">AI Helper Chat</h5>
+          <p class="text-muted small">Ask crop/soil/fertilizer questions. This is a simulated assistant; you can plug a real AI later.</p>
+
+          <div id="chatBox" class="border rounded p-2 mb-2" style="height:320px; overflow:auto; background:#fff"></div>
+
+          <div class="input-group">
+            <input id="aiQuestion" type="text" class="form-control" placeholder="Ask about pH, fertilizers or crop care...">
+            <button id="askBtn" class="btn btn-outline-primary">Ask</button>
+          </div>
+
+          <div class="mt-3">
+            <small class="text-muted">Tip: After prediction, the assistant will use the suggested crop as context if you include it in the question.</small>
+          </div>
+        </div>
+      </div>  
+    </div>
+  </div>
+</div>
+
+<script>
+  const askBtn = document.getElementById("askBtn");
+  const aiQuestion = document.getElementById("aiQuestion");
+  const chatBox = document.getElementById("chatBox");
+
+  function appendMsg(who, text) {
+    const el = document.createElement("div");
+    el.className = who === "user" ? "text-end mb-2" : "text-start mb-2";
+    el.innerHTML = `<div class="d-inline-block p-2 rounded ${who === "user" ? "bg-success text-white" : "bg-light text-dark"}">${text}</div>`;
+    chatBox.appendChild(el);
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  askBtn.addEventListener("click", async () => {
+    const q = aiQuestion.value.trim();
+    if (!q) return;
+    appendMsg("user", q);
+    aiQuestion.value = "";
+
+    // Optional: send selected crop as context if present in DOM
+    let cropBadge = document.querySelector(".badge.bg-primary");
+    let crop = cropBadge ? cropBadge.textContent.trim() : null;
+
+    appendMsg("bot", "Thinking...");
+    const res = await fetch("/ai_help", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({question: q, crop: crop})
+    }).then(r => r.json());
+
+    // remove the thinking text (the last bot message)
+    chatBox.lastChild.remove();
+    appendMsg("bot", res.reply || "Sorry, I couldn't generate an answer.");
+  });
+
+  // Enter key triggers ask
+  aiQuestion.addEventListener("keypress", (e) => {
+    if (e.key === "Enter") {
+      askBtn.click();
+      e.preventDefault();
+    }
+  });
+</script>
+
+</body>
+</html>
